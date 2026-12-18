@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#00794c">
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -25,6 +26,45 @@
         人が倒れていたら、まず119番通報。AEDは周りの人に取りに行ってもらいましょう。
       </p>
 
+      <section id="emergencyBanner" class="emergency" hidden>
+        <strong>緊急モード</strong>
+        <p>119番の電話は切らず、スピーカーにして、指令員の指示に従ってください。</p>
+        <p id="emergencyInfo" class="emergency-info"></p>
+        <button id="btnShare" class="btn secondary" type="button">AEDを取りに行く人にリンクを送る</button>
+      </section>
+
+      <section id="dispatchPanel" class="dispatch" hidden>
+        <h2>指令員用: 案内URLの作成</h2>
+        <ol class="dispatch-steps">
+          <li>地図をクリックするか、下の欄に「緯度, 経度」を入力して、傷病者の位置を指定します。</li>
+          <li>必要ならAEDを指定します（指定しない場合は最寄りを自動で案内）。</li>
+          <li>「URLを作成」を押し、SMS文をコピーして通報者に送ります。</li>
+        </ol>
+        <label class="field">傷病者の位置（緯度, 経度）
+          <span class="field-row">
+            <input id="dpLatLng" type="text" inputmode="decimal" placeholder="33.3224, 130.9441" autocomplete="off">
+            <button id="dpApply" class="btn secondary" type="button">反映</button>
+          </span>
+        </label>
+        <p id="dpAddress" class="dp-address">地図をクリックして位置を指定してください。</p>
+        <label class="field">案内するAED
+          <select id="dpAed"><option value="">自動（傷病者に最も近いAEDを案内）</option></select>
+        </label>
+        <button id="dpMake" class="btn primary" type="button">URLを作成</button>
+        <label class="field">送信するSMS文（編集できます）
+          <textarea id="dpSms" rows="5"></textarea>
+        </label>
+        <button id="dpCopy" class="btn secondary" type="button">SMS文をコピー</button>
+        <p id="dpCopyMsg" class="dp-msg" role="status"></p>
+        <a id="dpOpen" class="dp-open" href="#" target="_blank" rel="noopener" hidden>作成したURLを開いて確認する</a>
+        <div id="dpQr" class="dp-qr" aria-label="案内URLのQRコード"></div>
+        <p class="dp-note">
+          リンクに含まれるのは傷病者の位置・AEDの指定・発行時刻だけです（電話番号や氏名は含みません）。
+          位置は「#」以降に入るため、サーバーには送信されません。リンクは発行から60分で無効になります。
+        </p>
+        <p id="dpWarn" class="dp-warn"></p>
+      </section>
+
       <div class="actions">
         <button id="btnLocate" class="btn primary" type="button" disabled>現在地から最寄りのAEDを探す</button>
         <button id="btnPick" class="btn secondary" type="button" aria-pressed="false" disabled>地図をタップして出発地を指定</button>
@@ -36,6 +76,15 @@
 
       <p id="status" class="status" role="status" aria-live="polite">AEDデータを読み込み中…</p>
 
+      <p id="diag" class="diag"></p>
+      <div class="viewall">
+        <button id="btnFitAll" class="btn secondary" type="button" disabled>すべてのAEDが入るように地図を動かす</button>
+      </div>
+      <details id="failBox" class="failbox" hidden>
+        <summary id="failSummary"></summary>
+        <ul id="failList"></ul>
+      </details>
+
       <section id="result" class="card result" aria-live="polite" hidden></section>
 
       <section id="candidates" class="candidates" hidden>
@@ -43,12 +92,19 @@
         <ol id="candList" class="cand-list"></ol>
       </section>
 
+      <details id="allBox" class="allbox" hidden>
+        <summary id="allSummary"></summary>
+        <ol id="allList" class="cand-list"></ol>
+      </details>
+
       <footer class="foot">
         <p id="dataInfo"></p>
-        <p>対象地域: 大分県日田市</p>
+        <p>対象地域: 大分県日田市／<span id="verInfo"></span></p>
+        <p>施設位置: <a href="https://data.bodik.jp/dataset/p_10123" target="_blank" rel="noopener">日田市オープンデータ「指定緊急避難場所一覧」</a>（日田市, <a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>）を加工して利用</p>
         <p>
-          地図: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>
-          ／ 経路: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors
+          地図: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors
+          ／ 航空写真: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>
+          ／ 経路: OSRM
         </p>
         <p>AEDの設置状況・利用時間は変更されている場合があります。</p>
       </footer>
@@ -57,6 +113,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="script.js"></script>
 </body>

@@ -18,6 +18,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html, body {
   height: 100%;
   margin: 0;
@@ -39,44 +41,60 @@ a { color: var(--green-dark); }
   outline-offset: 2px;
 }
 
-/* ---------- レイアウト ---------- */
+/* ---------- レイアウト ----------
+   PC: 全面の地図の上に、Googleマップのような浮かぶ情報カード
+   スマホ: 上が地図、下がボトムシート */
 
 .app {
-  display: grid;
+  position: relative;
   height: 100vh;
   height: 100dvh;
-  grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
-  grid-template-areas: "panel map";
+  overflow: hidden;
 }
 
 .map {
-  grid-area: map;
-  min-height: 0;
-  background: #dfe7e2;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #e5e3df;
 }
 
 .panel {
-  grid-area: panel;
-  min-height: 0;
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: 16px;
+  width: 400px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
   overflow-y: auto;
-  padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-  background: var(--paper);
-  border-right: 1px solid var(--line);
+  padding: 18px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, .3), 0 2px 6px 2px rgba(60, 64, 67, .15), 0 8px 24px rgba(60, 64, 67, .2);
 }
 
 @media (max-width: 760px) {
   .app {
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: "map" "panel";
+  }
+  .map {
+    position: relative;
+    inset: auto;
+    min-height: 0;
   }
   .panel {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: auto;
+    max-width: none;
     max-height: 52vh;
     max-height: 52dvh;
     padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-    border-right: 0;
-    border-top: 1px solid var(--line);
-    box-shadow: 0 -6px 18px rgba(18, 38, 29, .12);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -2px 12px rgba(60, 64, 67, .3);
   }
 }
 
@@ -126,7 +144,7 @@ a { color: var(--green-dark); }
   margin: 10px 0 14px;
   padding: 10px 12px;
   border-left: 5px solid var(--red);
-  background: #fff;
+  background: #fdf1f2;
   font-size: .94rem;
   line-height: 1.55;
 }
@@ -356,45 +374,213 @@ a { color: var(--green-dark); }
 
 .foot p { margin: 2px 0; }
 
-/* ---------- 地図 ---------- */
+/* ---------- 地図（Googleマップ風） ---------- */
 
 .map.picking { cursor: crosshair; }
 .map.picking .leaflet-grab { cursor: crosshair; }
 
-.aed-pin {
+.leaflet-container { font-family: var(--font); background: #e5e3df; }
+
+/* ピン */
+.g-pin { background: none; border: 0; }
+.g-pin svg { display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+.g-pin.is-target { z-index: 1000 !important; }
+
+/* 現在地（青い点） */
+.me-pin {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #4285f4;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+.me-halo {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: rgba(66, 133, 244, .22);
+}
+
+/* ルート上の所要時間バッジ */
+.route-badge-wrap { background: none; border: 0; }
+.route-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 92px;
+  padding: 3px 0 4px;
+  border-radius: 8px;
+  background: #fff;
+  color: #202124;
+  line-height: 1.2;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+.route-badge strong { font-size: .86rem; }
+.route-badge span { font-size: .72rem; color: #5f6368; }
+
+/* コントロール（白いカード＋影、Googleマップと同じ質感） */
+.leaflet-bar,
+.gm-btn {
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+
+.leaflet-bar a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  font-size: 22px;
+  color: #666;
+  background: #fff;
+  border-bottom: 1px solid #e6e6e6;
+}
+.leaflet-bar a:hover { background: #f1f3f4; color: #202124; }
+.leaflet-bar a:first-child { border-radius: 8px 8px 0 0; }
+.leaflet-bar a:last-child { border-radius: 0 0 8px 8px; border-bottom: 0; }
+
+.gm-btn {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  margin-bottom: 10px !important;
+  background: #fff;
+  color: #666;
+  cursor: pointer;
+}
+.gm-btn:hover { background: #f1f3f4; color: #202124; }
+.gm-locate { color: #4285f4; }
+
+.leaflet-control.gm-layer {
+  position: relative;
+  flex-direction: column;
+  width: 64px;
+  height: 64px;
+  padding: 3px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 2px solid #fff;
+}
+
+.gm-layer-thumb {
+  display: block;
   width: 100%;
-  height: 100%;
+  flex: 1;
+  border-radius: 6px;
+}
+.gm-layer-thumb.is-photo {
+  background: linear-gradient(135deg, #5b7b4a 0 35%, #8a9a6b 35% 60%, #4a6a8a 60%);
+}
+.gm-layer-thumb.is-map {
+  background:
+    linear-gradient(90deg, transparent 45%, #fff 45% 55%, transparent 55%),
+    linear-gradient(0deg, transparent 60%, #fbc02d 60% 70%, transparent 70%),
+    #e8eaed;
+}
+.gm-layer-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1px 0 2px;
+  background: rgba(32, 33, 36, .72);
+  color: #fff;
+  font-size: .7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(255, 255, 255, .8) !important;
+}
+
+@media (max-width: 760px) {
+  .leaflet-control.gm-layer { width: 54px; height: 54px; }
+}
+
+/* まとめ表示（クラスタ） */
+.aed-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: var(--green);
   border: 3px solid #fff;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, .45);
+  box-shadow: 0 0 0 4px rgba(0, 121, 76, .3), 0 1px 5px rgba(0, 0, 0, .4);
   color: #fff;
-  font-family: var(--font);
-  font-size: 11px;
   font-weight: 700;
-  letter-spacing: -.02em;
+  font-size: .92rem;
 }
+.marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background: none; }
 
-.aed-pin.is-off { background: #6f8178; }
+/* ---------- 緊急モード（消防から届いたURLで開いたとき） ---------- */
 
-.aed-pin.is-target {
-  background: var(--green-dark);
-  border-color: var(--ink);
-  border-width: 4px;
-  font-size: 13px;
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, .9), 0 2px 8px rgba(0, 0, 0, .55);
+.emergency {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--red);
+  border-radius: var(--radius);
+  background: #fff4f4;
 }
+.emergency strong { color: var(--red); font-size: 1.1rem; }
+.emergency p { margin: 4px 0 8px; font-size: .95rem; }
+.emergency .emergency-info { margin: 0 0 8px; font-size: .82rem; color: var(--muted); }
+.emergency .btn { min-height: 48px; }
 
-.me-pin {
+.mode-emergency .advice,
+.mode-emergency #btnPick,
+.mode-emergency .check { display: none; }
+
+/* ---------- 指令員用ページ ---------- */
+
+.mode-dispatch .advice,
+.mode-dispatch .actions,
+.mode-dispatch .status,
+.mode-dispatch .call,
+.mode-dispatch .candidates,
+.mode-dispatch .result { display: none; }
+
+.dispatch { margin-top: 12px; }
+.dispatch h2 { margin: 0 0 8px; font-size: 1.1rem; color: var(--green-dark); }
+.dispatch-steps { margin: 0 0 12px; padding-left: 1.3em; font-size: .9rem; line-height: 1.6; }
+.dispatch .field { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; font-weight: 700; }
+.dispatch .field-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dispatch .field-row .btn { width: auto; min-height: 44px; padding: 0 16px; }
+.dispatch input[type="text"], .dispatch select, .dispatch textarea {
   width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--route);
-  border: 4px solid #fff;
-  box-shadow: 0 0 0 2px var(--route), 0 2px 6px rgba(0, 0, 0, .5);
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #9aa8a0;
+  border-radius: 8px;
 }
+.dispatch textarea { resize: vertical; line-height: 1.5; }
+.dp-address { margin: 4px 0 8px; font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
+.dp-msg { min-height: 1.4em; margin: 6px 0 0; font-size: .85rem; color: var(--green-dark); }
+.dp-open { display: block; margin: 4px 0 10px; font-size: .9rem; }
+.dp-qr { display: flex; justify-content: center; margin: 8px 0; }
+.dp-note, .dp-warn { margin: 10px 0 0; font-size: .8rem; color: var(--muted); }
+.dp-warn { color: var(--red); }
 
-.leaflet-popup-content { font-family: var(--font); line-height: 1.5; }
+/* ---------- 読み込み状況・AED一覧 ---------- */
+.diag { margin: 2px 0 8px; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
+.viewall { margin: 4px 0 8px; }
+.viewall .btn { min-height: 42px; font-size: .9rem; }
+.failbox, .allbox { margin: 8px 0; font-size: .88rem; }
+.failbox summary { color: var(--red); font-weight: 700; cursor: pointer; }
+.failbox ul { margin: 6px 0 0; padding-left: 1.2em; }
+.allbox summary { font-weight: 700; cursor: pointer; padding: 6px 0; }
+.allbox .cand-item { grid-template-columns: 0 1fr 0; min-height: 40px; padding: 6px 12px; }
+.mode-emergency .diag, .mode-emergency .viewall, .mode-emergency .failbox, .mode-emergency .allbox,
+.mode-dispatch .diag, .mode-dispatch .viewall, .mode-dispatch .failbox, .mode-dispatch .allbox { display: none; }
